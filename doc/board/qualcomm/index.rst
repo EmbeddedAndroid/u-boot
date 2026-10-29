@@ -10,6 +10,7 @@ Qualcomm
    debugging
    dragonboard410c
    dragonwing
+   eliza
    rb3gen2
    iq8
    phones
