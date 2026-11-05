@@ -819,6 +819,19 @@ static void sdhci_msm_set_control_reg(struct sdhci_host *host)
 		ctrl2 &= ~SDHCI_CTRL_UHS_MASK;
 		ctrl2 |= SDHCI_CTRL_UHS_SDR104;
 		sdhci_writew(host, ctrl2, SDHCI_HOST_CONTROL2);
+	} else if (mmc->selected_mode == MMC_HS ||
+		   mmc->selected_mode == MMC_HS_52) {
+		u32 ctrl2 = sdhci_readw(host, SDHCI_HOST_CONTROL2);
+
+		/*
+		 * eMMC high speed is not a UHS mode: keep the UHS field at
+		 * SDR12, as the kernel driver does. With the SDR25/SDR50 codes
+		 * the generic code picks, the controller misses the card's
+		 * responses once the clock is raised.
+		 */
+		ctrl2 &= ~SDHCI_CTRL_UHS_MASK;
+		ctrl2 |= SDHCI_CTRL_UHS_SDR12;
+		sdhci_writew(host, ctrl2, SDHCI_HOST_CONTROL2);
 	} else {
 		sdhci_set_uhs_timing(host);
 	}
