@@ -16,3 +16,11 @@
 		};
 	};
 };
+
+/*
+ * XBL leaves the APSS watchdog running with a 30 s bite and nothing
+ * services it until the OS does: let the qcom_wdt driver probe and stop it.
+ */
+&apss_watchdog {
+	status = "okay";
+};
