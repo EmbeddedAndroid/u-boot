@@ -121,13 +121,17 @@ static const struct gate_clk eliza_clks[] = {
 	GATE_CLK_POLLED(GCC_USB30_PRIM_SLEEP_CLK,	0x39028, BIT(0), 0x39028),
 	GATE_CLK(GCC_USB3_PRIM_PHY_AUX_CLK,		0x39064, BIT(0)),
 	GATE_CLK(GCC_USB3_PRIM_PHY_COM_AUX_CLK,		0x39068, BIT(0)),
+	GATE_CLK(GCC_USB3_PRIM_PHY_PIPE_CLK,		0x3906c, BIT(0)),
 };
 
 static int eliza_enable(struct clk *clk)
 {
 	struct msm_clk_priv *priv = dev_get_priv(clk->dev);
 
-	/* No U-Boot driver handles the USB 3 PHY: enable its aux clocks, as SM8650 does */
+	/*
+	 * Without the USB 3 PHY driver the controller runs high-speed only
+	 * but still needs the PHY aux clocks, as on SM8650.
+	 */
 	switch (clk->id) {
 	case GCC_AGGRE_USB3_PRIM_AXI_CLK:
 		qcom_gate_clk_en(priv, GCC_USB30_PRIM_MASTER_CLK);
@@ -135,6 +139,10 @@ static int eliza_enable(struct clk *clk)
 	case GCC_USB30_PRIM_MASTER_CLK:
 		qcom_gate_clk_en(priv, GCC_USB3_PRIM_PHY_AUX_CLK);
 		qcom_gate_clk_en(priv, GCC_USB3_PRIM_PHY_COM_AUX_CLK);
+		break;
+	case GCC_USB3_PRIM_PHY_PIPE_CLK:
+		/* GCC_USB3_PRIM_PHY_PIPE_CLK_SRC */
+		clk_phy_mux_enable(priv->base, 0x39070, true);
 		break;
 	}
 
@@ -147,12 +155,15 @@ static const struct qcom_reset_map eliza_gcc_resets[] = {
 	[GCC_SDCC2_BCR] = { 0x14000 },
 	[GCC_UFS_PHY_BCR] = { 0x77000 },
 	[GCC_USB30_PRIM_BCR] = { 0x39000 },
+	[GCC_USB3_DP_PHY_PRIM_BCR] = { 0x50008 },
+	[GCC_USB3_PHY_PRIM_BCR] = { 0x50000 },
 };
 
 static const struct qcom_power_map eliza_gdscs[] = {
 	[GCC_UFS_MEM_PHY_GDSC] = { 0x9e000 },
 	[GCC_UFS_PHY_GDSC] = { 0x77004 },
 	[GCC_USB30_PRIM_GDSC] = { 0x39004 },
+	[GCC_USB3_PHY_GDSC] = { 0x50018 },
 };
 
 static struct msm_clk_data eliza_gcc_data = {
@@ -187,6 +198,7 @@ U_BOOT_DRIVER(gcc_eliza) = {
 
 static const struct gate_clk eliza_tcsr_clks[] = {
 	GATE_CLK(TCSR_USB2_CLKREF_EN,		0x4, BIT(0)),
+	GATE_CLK(TCSR_USB3_CLKREF_EN,		0x10, BIT(0)),
 };
 
 static struct msm_clk_data eliza_tcsrcc_data = {
