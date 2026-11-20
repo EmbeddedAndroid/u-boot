@@ -289,19 +289,18 @@ static inline void qphy_clrbits(void __iomem *base, u32 offset, u32 val)
 
 static int qmp_combo_com_exit(struct qmp_combo *qmp)
 {
-	int i, ret;
+	int i;
 
 	for (i = 0; i < qmp->num_clks; i++)
 		clk_disable(&qmp->clks[i]);
 
 	reset_assert_bulk(&qmp->resets);
 
-	for (i = qmp->num_vregs - 1; i >= 0; i--) {
-		ret = regulator_set_enable(qmp->vregs[i], false);
-		if (ret)
-			dev_warn(qmp->dev, "failed to disable %s: %d\n",
-				 qmp->cfg->vreg_list[i], ret);
-	}
+	/*
+	 * The supplies stay on: U-Boot regulators are not reference counted
+	 * and they can be shared with the high-speed PHY, which would then
+	 * be initialised unpowered on the next controller probe.
+	 */
 
 	return 0;
 }
