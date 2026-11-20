@@ -362,6 +362,10 @@ static void configure_env(void)
 		 env_get("soc"), env_get("board"));
 	env_set("fdtfile", dt_path);
 
+	/* fastboot "getvar platform" reports this variable */
+	if (!env_get("platform"))
+		env_set("platform", env_get("soc"));
+
 	qcom_set_serialno();
 }
 
