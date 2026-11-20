@@ -253,6 +253,7 @@ struct qmp_combo {
 	void __iomem *pcs_usb;
 	void __iomem *pcs_misc;
 	struct clk *clks;
+	struct clk *ref_clk;
 	struct clk *pipe_clk;
 	int num_clks;
 	struct reset_ctl_bulk resets;
@@ -290,6 +291,8 @@ static inline void qphy_clrbits(void __iomem *base, u32 offset, u32 val)
 static int qmp_combo_com_exit(struct qmp_combo *qmp)
 {
 	int i;
+
+	clk_disable(qmp->ref_clk);
 
 	for (i = 0; i < qmp->num_clks; i++)
 		clk_disable(&qmp->clks[i]);
@@ -346,6 +349,17 @@ static int qmp_combo_com_init(struct qmp_combo *qmp)
 			reset_assert_bulk(&qmp->resets);
 			return ret;
 		}
+	}
+
+	ret = clk_enable(qmp->ref_clk);
+	if (ret) {
+		printf("Failed to enable ref clock: %d\n", ret);
+		for (i = qmp->num_clks - 1; i >= 0; i--)
+			clk_disable(&qmp->clks[i]);
+		for (i = qmp->num_vregs - 1; i >= 0; i--)
+			regulator_set_enable(qmp->vregs[i], false);
+		reset_assert_bulk(&qmp->resets);
+		return ret;
 	}
 
 	/* Common block register writes */
@@ -602,6 +616,13 @@ static int qmp_combo_parse_dt(struct qmp_combo *qmp)
 	ret = qmp_combo_clk_init(qmp);
 	if (ret)
 		return ret;
+
+	qmp->ref_clk = devm_clk_get_optional(dev, "ref");
+	if (IS_ERR(qmp->ref_clk)) {
+		ret = PTR_ERR(qmp->ref_clk);
+		dev_err(dev, "failed to get ref clock: %d\n", ret);
+		return ret;
+	}
 
 	qmp->pipe_clk = devm_clk_get(dev, "usb3_pipe");
 	if (IS_ERR(qmp->pipe_clk)) {
