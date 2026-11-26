@@ -75,3 +75,24 @@ def test_drtm_launch_refused_features(ubman):
     out = ubman.run_command('drtm launch ${loadaddr} 200000 1000 100000 0 2')
     assert 'features 0x2 refused' in out
     assert ubman.run_command('echo $?') == '1'
+
+@pytest.mark.buildconfigspec('cmd_drtm')
+def test_drtm_clear(ubman):
+    """drtm clear resets the error code that drtm info stores in $drtm_error"""
+    drtm_env(ubman)
+    ubman.run_command('drtm clear')
+    assert ubman.run_command('echo $?') == '0'
+    out = ubman.run_command('drtm info')
+    assert re.search(r'error code\s+0x0\b', out)
+    assert ubman.run_command('printenv drtm_error') == 'drtm_error=0'
+
+@pytest.mark.buildconfigspec('cmd_drtm')
+def test_drtm_clear_no_firmware(ubman):
+    """Without DRTM firmware drtm clear fails and sets no $drtm_error"""
+    if ubman.config.env.get('env__drtm', {}).get('present'):
+        pytest.skip('DRTM firmware declared in env__drtm')
+    ubman.run_command('setenv drtm_error')
+    out = ubman.run_command('drtm clear')
+    assert out.startswith('DRTM: ')
+    assert ubman.run_command('echo $?') == '1'
+    assert 'drtm_error' not in ubman.run_command('env print')

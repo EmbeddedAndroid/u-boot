@@ -12,6 +12,7 @@ Synopsis
 ::
 
     drtm info
+    drtm clear
     drtm launch <dlme> <size> <image size> <data offset> [<entry offset> [<features>]]
 
 Description
@@ -29,7 +30,13 @@ drtm info
     PE and DLME image authentication features the firmware reports (raw
     values as defined in DEN0113), and the error code recorded with
     DRTM_SET_ERROR, which the firmware keeps across a reset if the platform
-    supports it.
+    supports it. The error code is also stored in the environment variable
+    drtm_error (hexadecimal; it is unset when the firmware has no DRTM
+    service or keeps no error code), so that a boot script can refuse to
+    launch again after a failed launch.
+
+drtm clear
+    Clear the error code the firmware keeps (DRTM_SET_ERROR with 0).
 
 drtm launch
     Start a dynamic launch of a DLME image already loaded in memory. All
@@ -73,12 +80,13 @@ drtm launch
     at EL1 otherwise. On success the DLME runs and the command does not
     return.
 
-    A launch the firmware refuses prints the DEN0113 return code and
-    resets the board. The firmware may restrict the DLME region further
-    than free memory (for example to one DDR bank); such a region is only
-    refused after the quiesce. A launch the firmware stops
-    after it has measured the DLME does not return either: the firmware
-    records an error code, which 'drtm info' shows after the reset.
+    A launch the firmware refuses prints the DEN0113 return code, records
+    it as the error code with DRTM_SET_ERROR and resets the board. The
+    firmware may restrict the DLME region further than free memory (for
+    example to one DDR bank); such a region is only refused after the
+    quiesce. A launch the firmware stops after it has measured the DLME
+    does not return either: the firmware records an error code, which
+    'drtm info' shows after the reset.
 
 Example
 -------
@@ -104,11 +112,12 @@ Configuration
 
 The command is available with CONFIG_CMD_DRTM=y on arm64. It needs EL3
 firmware that implements the DRTM service (for TF-A, DRTM_SUPPORT=1); on a
-CPU without EL3 both subcommands refuse to run.
+CPU without EL3 every subcommand refuses to run.
 
 Return value
 ------------
 
 drtm info returns 0 when the firmware implements DRTM, and 1 otherwise,
-without EL3 or when U-Boot runs at EL3. drtm launch only returns when it
-refused the launch before the quiesce, with 1.
+without EL3 or when U-Boot runs at EL3. drtm clear returns 0 when the
+firmware cleared the error code, and 1 otherwise. drtm launch only
+returns when it refused the launch before the quiesce, with 1.

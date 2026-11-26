@@ -7,6 +7,7 @@
 
 #include <bootm.h>
 #include <command.h>
+#include <env.h>
 #include <lmb.h>
 #include <mapmem.h>
 #include <vsprintf.h>
@@ -27,6 +28,7 @@
 #define DRTM_FEATURES		DRTM_FN(1)
 #define DRTM_DYNAMIC_LAUNCH	DRTM_FN(4)
 #define DRTM_GET_ERROR		DRTM_FN(6)
+#define DRTM_SET_ERROR		DRTM_FN(7)
 
 #define DRTM_FEATURE_ID		BIT_ULL(63)
 #define DRTM_FEAT_TPM		1
@@ -160,6 +162,7 @@ static int do_drtm_info(struct cmd_tbl *cmdtp, int flag, int argc,
 	unsigned long err;
 	int i;
 
+	env_set("drtm_error", NULL);
 	if (drtm_check_el())
 		return CMD_RET_FAILURE;
 
@@ -177,8 +180,25 @@ static int do_drtm_info(struct cmd_tbl *cmdtp, int flag, int argc,
 			printf("  %-16s 0x%lx\n", feats[i].name, val);
 	}
 
-	if (!drtm_call(DRTM_GET_ERROR, 0, &err))
+	if (!drtm_call(DRTM_GET_ERROR, 0, &err)) {
 		printf("  %-16s 0x%lx\n", "error code", err);
+		env_set_hex("drtm_error", err);
+	}
+
+	return CMD_RET_SUCCESS;
+}
+
+static int do_drtm_clear(struct cmd_tbl *cmdtp, int flag, int argc,
+			 char *const argv[])
+{
+	if (drtm_check_el())
+		return CMD_RET_FAILURE;
+
+	if (drtm_call(DRTM_SET_ERROR, 0, NULL)) {
+		printf("DRTM: the firmware keeps no error code\n");
+		return CMD_RET_FAILURE;
+	}
+	env_set_hex("drtm_error", 0);
 
 	return CMD_RET_SUCCESS;
 }
@@ -265,6 +285,9 @@ static int do_drtm_launch(struct cmd_tbl *cmdtp, int flag, int argc,
 
 	/* Only a refused launch returns, with U-Boot quiesced */
 	printf("DRTM: launch failed: %ld (%s)\n", ret, drtm_strerror(ret));
+	/* Recorded so that a boot script after the reset can stop */
+	if (drtm_call(DRTM_SET_ERROR, ret, NULL))
+		puts("DRTM: cannot record the error, the next boot launches again\n");
 	puts("### ERROR ### Please RESET the board ###\n");
 	do_reset(NULL, 0, 0, NULL);
 
@@ -272,7 +295,9 @@ static int do_drtm_launch(struct cmd_tbl *cmdtp, int flag, int argc,
 }
 
 U_BOOT_LONGHELP(drtm,
-	"info - show the DRTM version, features and error code\n"
+	"info - show the DRTM version, features and error code (also in\n"
+	"    $drtm_error)\n"
+	"drtm clear - clear the error code the firmware keeps\n"
 	"drtm launch <dlme> <size> <image size> <data offset> [<entry offset> [<features>]]\n"
 	"    - dynamic launch of the DLME image at <dlme>, in a DLME region of\n"
 	"      <size> bytes whose DLME data starts at <data offset> (hex); the\n"
@@ -280,4 +305,5 @@ U_BOOT_LONGHELP(drtm,
 
 U_BOOT_CMD_WITH_SUBCMDS(drtm, "Arm DRTM dynamic launch", drtm_help_text,
 	U_BOOT_SUBCMD_MKENT(info, 1, 1, do_drtm_info),
+	U_BOOT_SUBCMD_MKENT(clear, 1, 0, do_drtm_clear),
 	U_BOOT_SUBCMD_MKENT(launch, 7, 0, do_drtm_launch));
