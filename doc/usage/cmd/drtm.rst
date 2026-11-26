@@ -107,6 +107,16 @@ Example
 
     Starting kernel ...
 
+Boot script
+-----------
+
+board/qualcomm/lemans-drtm.env (qcom_lemans_defconfig) makes the launch
+the default boot: bootcmd runs drtm info, loads dlme.img from the "efi"
+partition of SCSI device 0 and launches it. A missing dlme.img, a launch
+that returns, or a non-zero $drtm_error stops at the prompt; run do_boot
+boots statically, drtm clear re-arms the launch. A saved environment
+keeps its own bootcmd: run "env default -a; saveenv" once.
+
 Configuration
 -------------
 
